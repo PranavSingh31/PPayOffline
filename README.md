@@ -79,12 +79,6 @@ The bridge endpoint takes `packetId`, `ttl`, `createdAt` (epoch milliseconds), a
 
 On macOS or Linux, run `./mvnw test`. [IdempotencyConcurrencyTest](src/test/java/com/demo/upimesh/IdempotencyConcurrencyTest.java) covers the encryption round trip, rejection of modified ciphertext, and simultaneous delivery from three bridges with one balance update.
 
-## Deploy on Render
-
-Connect a repository containing this project to a Render Blueprint. The included [render.yaml](render.yaml) configures a free Docker web service, and the [Dockerfile](Dockerfile) builds and runs the Spring Boot JAR. Use the HTTPS URL shown in the Render dashboard once deployment succeeds.
-
-The hosted configuration disables the H2 console. Visitors share the same demo balances, and server restarts or idle shutdowns reset them.
-
 ## Demo boundaries
 
 - **Packet delivery and settlement happen at different times.** A queued instruction reserves no funds. The local ledger checks the sender’s balance when the bridge delivers the packet.
