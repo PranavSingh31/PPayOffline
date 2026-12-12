@@ -54,6 +54,20 @@ flowchart LR
 
 The default mesh has one online bridge. The concurrency test covers three simultaneous deliveries of the same packet.
 
+## Design challenges
+
+### Relaying through untrusted phones
+
+A relay needs the packet ID and hop limit to forward a request. The amount, account IDs, test PIN hash, nonce, and timestamp travel inside an AES-256-GCM envelope. RSA-OAEP wraps the one-time AES key for the server. When an intermediary changes the encrypted payload, the server rejects the packet after the authentication check fails.
+
+### Handling duplicate deliveries
+
+Several bridge phones can receive and upload copies of the same packet. The first request to atomically claim the ciphertext hash proceeds to decryption and settlement. Later copies receive `DUPLICATE_DROPPED`. A unique ledger constraint provides a second check, and the concurrency test verifies one debit when three threads submit the same packet.
+
+### Rejecting stale replays
+
+A party that saves an old packet can try to submit it again. The timestamp inside the encrypted payload lets the server reject packets past the configured freshness window, which defaults to 24 hours. The cache suppresses identical copies within its retention window, and the ledger guards against a second write for the same hash. A fresh instruction has its own nonce and encryption key, so two separately created payments are processed independently.
+
 ## API reference
 
 | Method | Route | Purpose |
@@ -79,8 +93,9 @@ The bridge endpoint takes `packetId`, `ttl`, `createdAt` (epoch milliseconds), a
 
 On macOS or Linux, run `./mvnw test`. [IdempotencyConcurrencyTest](src/test/java/com/demo/upimesh/IdempotencyConcurrencyTest.java) covers the encryption round trip, rejection of modified ciphertext, and simultaneous delivery from three bridges with one balance update.
 
-## Demo boundaries
+## Remaining challenges
 
-- **Packet delivery and settlement happen at different times.** A queued instruction reserves no funds. The local ledger checks the sender’s balance when the bridge delivers the packet.
-- **Duplicate tracking applies to the same ciphertext.** Separately created instructions receive fresh encryption keys and are processed independently.
-- **The PIN is a test input.** The demo hashes it before encryption and performs no bank PIN verification. The server generates a new RSA key pair on startup.
+- **Available funds and double-spending.** A queued payment reserves no funds. Two distinct offline instructions can compete for the same balance, and the ledger checks available funds when each reaches the server. Receivers have no settlement confirmation while the packet is in transit.
+- **Real Bluetooth transport.** The simulator treats every virtual phone as nearby. A device implementation would need to handle peer discovery, permissions, short or interrupted connections, and background operation.
+- **Privacy and accountability.** Encryption protects the payload, while packet IDs, hop limits, and relay activity remain observable. A live system would need a policy for what relay metadata is retained and who can access it.
+- **Bank authorization and keys.** The demo hashes the test PIN without bank verification and generates a new server RSA key pair on startup. Real settlement would require an authorized payment provider and managed keys.
